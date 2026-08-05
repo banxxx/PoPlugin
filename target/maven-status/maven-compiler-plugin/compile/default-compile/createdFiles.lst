@@ -1,0 +1,10 @@
+org\poso\poPlugin\model\PlayerStats.class
+org\poso\poPlugin\PoPlugin.class
+org\poso\poPlugin\core\config\ConfigManager.class
+org\poso\poPlugin\model\StatusResponse.class
+org\poso\poPlugin\utils\VersionHelper.class
+org\poso\poPlugin\model\PlayerInfo.class
+org\poso\poPlugin\api\internal\ApiServer.class
+org\poso\poPlugin\core\service\PlayerStatsService.class
+org\poso\poPlugin\model\ServerStatus.class
+org\poso\poPlugin\core\service\SeverStatusService.class

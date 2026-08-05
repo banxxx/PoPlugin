@@ -1,0 +1,8 @@
+name: PoPlugin
+version: '${version}'
+
+main: org.poso.poPlugin.PoPlugin
+api-version: '26.2'
+description: 提供 HTTP API，供 Astrbot 查询服务器在线玩家数据
+author: POSO
+load: POSTWORLD

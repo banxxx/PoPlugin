@@ -1,0 +1,12 @@
+# HTTP API 配置
+http:
+  # API 服务端口
+  port: 8612
+  # 是否启用
+  enabled: true
+
+# 查询超时（毫秒）
+timeout: 5000
+
+# 缓存时间（秒），0 表示不缓存
+cache-ttl: 30
