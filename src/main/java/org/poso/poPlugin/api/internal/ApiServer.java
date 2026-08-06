@@ -1,11 +1,21 @@
 package org.poso.poPlugin.api.internal;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import io.javalin.Javalin;
 import io.javalin.http.ContentType;
 import io.javalin.http.HttpStatus;
 import io.javalin.json.JavalinJackson;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.Bukkit;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.poso.poPlugin.core.service.BroadcastService;
 import org.poso.poPlugin.core.service.PlayerStatsService;
 import org.poso.poPlugin.core.service.SeverStatusService;
 import org.poso.poPlugin.model.PlayerStats;
@@ -14,7 +24,9 @@ import org.poso.poPlugin.model.StatusResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ApiServer {
 
@@ -24,15 +36,19 @@ public class ApiServer {
     private final PlayerStatsService playerStatsService;
     private final int port;
     private Javalin app;
+    private final JavaPlugin plugin;
     private final ObjectMapper objectMapper;
+    private final BroadcastService broadcastService;
 
-    public ApiServer(SeverStatusService severStatusService, PlayerStatsService playerStatsService, int port) {
+    public ApiServer(SeverStatusService severStatusService, PlayerStatsService playerStatsService, int port, JavaPlugin plugin) {
         this.severStatusService = severStatusService;
         this.playerStatsService = playerStatsService;
         this.port = port;
+        this.plugin = plugin;
 
         this.objectMapper = new ObjectMapper();
         this.objectMapper.enable(SerializationFeature.INDENT_OUTPUT);
+        this.broadcastService = new BroadcastService(plugin);
     }
 
     public void start() {
@@ -78,6 +94,42 @@ public class ApiServer {
             ctx.status(HttpStatus.OK);
             ctx.contentType(ContentType.APPLICATION_JSON);
             ctx.json(stats);
+        });
+
+        // 广播消息（BossBar 方式，兼容所有核心）
+        app.post("/api/broadcast", ctx -> {
+            try {
+                String body = ctx.body();
+                JsonNode json = objectMapper.readTree(body);
+                String message = json.get("message").asText();
+
+                if (message == null || message.trim().isEmpty()) {
+                    ctx.status(HttpStatus.BAD_REQUEST);
+                    ctx.result("消息内容不能为空");
+                    return;
+                }
+
+                broadcastService.sendBroadcast(message);
+                ctx.status(HttpStatus.OK);
+                ctx.result("广播已发送");
+
+            } catch (Exception e) {
+                logger.error("广播 API 异常", e);
+                ctx.status(HttpStatus.INTERNAL_SERVER_ERROR);
+                ctx.result("广播发送失败: " + e.getMessage());
+            }
+        });
+
+        // 获取服务器 TPS
+        app.get("/api/tps", ctx -> {
+            double tps = severStatusService.getTps();
+            // 四舍五入保留一位小数
+            double roundedTps = Math.round(tps * 10) / 10.0;
+            Map<String, Object> result = new HashMap<>();
+            result.put("tps", roundedTps);
+            ctx.status(HttpStatus.OK);
+            ctx.contentType(ContentType.APPLICATION_JSON);
+            ctx.json(result);
         });
 
         app.exception(Exception.class, (e, ctx) -> {

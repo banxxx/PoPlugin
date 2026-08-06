@@ -1,6 +1,7 @@
 package org.poso.poPlugin.core.service;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Statistic;
 import org.bukkit.entity.Player;
@@ -21,7 +22,6 @@ import java.util.logging.Level;
  * @createTime: 2026-08-04  17:29
  * @since : 1.0
  */
-
 public class PlayerStatsService {
 
     private final JavaPlugin plugin;
@@ -94,44 +94,81 @@ public class PlayerStatsService {
         stats.setUuidSuffix(suffix);
 
         try {
-            // ----- 原有统计 -----
-            // 总游玩时间（Tick → 分钟）
+            // ==================== 基础统计 ====================
+            // 总在线时长（游戏刻 → 分钟）
             int ticks = offlinePlayer.getStatistic(Statistic.TOTAL_WORLD_TIME);
             long minutes = ticks / (20 * 60);
             stats.setTotalPlayTimeMinutes(minutes);
+            stats.setPlayTimeFormatted(formatPlayTime(minutes));
 
-            // ----- 格式化在线时长（超过200分钟显示为小时+分钟）-----
-            String formatted = formatPlayTime(minutes);
-            stats.setPlayTimeFormatted(formatted);
-
+            // 死亡、击杀、跳跃等
             stats.setDeaths(offlinePlayer.getStatistic(Statistic.DEATHS));
             stats.setMobKills(offlinePlayer.getStatistic(Statistic.MOB_KILLS));
             stats.setPlayerKills(offlinePlayer.getStatistic(Statistic.PLAYER_KILLS));
             stats.setJumps(offlinePlayer.getStatistic(Statistic.JUMP));
 
-            // ----- 新增统计（均可在游戏统计页面查看）-----
-            // 1. 摔落距离：单位厘米 → 转换为米
+            // 原有扩展统计
             int fallCm = offlinePlayer.getStatistic(Statistic.FALL_ONE_CM);
             stats.setFallDistanceMeters(fallCm / 100);
-
-            // 2. 村民交易次数
             stats.setVillagerTrades(offlinePlayer.getStatistic(Statistic.TRADED_WITH_VILLAGER));
-
-            // 3. 打开箱子次数
             stats.setChestsOpened(offlinePlayer.getStatistic(Statistic.CHEST_OPENED));
-
-            // 4. 造成伤害量（单位：伤害值，1点伤害 = 半颗心）
-            // 统计值单位为 0.1 颗心，除以 10 得到颗心数
             double damageHearts = offlinePlayer.getStatistic(Statistic.DAMAGE_DEALT) / 10.0;
             stats.setDamageDealt(damageHearts);
-
-            // 5. 捕鱼数
             stats.setFishCaught(offlinePlayer.getStatistic(Statistic.FISH_CAUGHT));
+
+            // ==================== 探索 (Exploration) ====================
+            // 所有距离统计单位为厘米 → 转换为米
+            stats.setWalkDistance(offlinePlayer.getStatistic(Statistic.WALK_ONE_CM) / 100.0);
+            stats.setFlyDistance(offlinePlayer.getStatistic(Statistic.FLY_ONE_CM) / 100.0);
+            stats.setSwimDistance(offlinePlayer.getStatistic(Statistic.SWIM_ONE_CM) / 100.0);
+            stats.setBoatDistance(offlinePlayer.getStatistic(Statistic.BOAT_ONE_CM) / 100.0);
+            stats.setClimbDistance(offlinePlayer.getStatistic(Statistic.CLIMB_ONE_CM) / 100.0);
+            stats.setSprintDistance(offlinePlayer.getStatistic(Statistic.SPRINT_ONE_CM) / 100.0);
+            stats.setUnderwaterWalkDistance(offlinePlayer.getStatistic(Statistic.WALK_UNDER_WATER_ONE_CM) / 100.0);
+            stats.setMinecartDistance(offlinePlayer.getStatistic(Statistic.MINECART_ONE_CM) / 100.0);
+            stats.setElytraDistance(offlinePlayer.getStatistic(Statistic.AVIATE_ONE_CM) / 100.0);
+            stats.setPigDistance(offlinePlayer.getStatistic(Statistic.PIG_ONE_CM) / 100.0);
+            stats.setHorseDistance(offlinePlayer.getStatistic(Statistic.HORSE_ONE_CM) / 100.0);
+            stats.setStriderDistance(offlinePlayer.getStatistic(Statistic.STRIDER_ONE_CM) / 100.0);
+
+            // ==================== 建筑 (Building) ====================
+            // 破坏/放置方块需遍历所有方块材质累加
+            stats.setBlocksMined(getTotalStatistic(offlinePlayer, Statistic.MINE_BLOCK, true));
+            stats.setBlocksPlaced(getTotalStatistic(offlinePlayer, Statistic.USE_ITEM, true));
+            stats.setFlowerPotted(offlinePlayer.getStatistic(Statistic.FLOWER_POTTED));
+            stats.setCraftingTableInteractions(offlinePlayer.getStatistic(Statistic.CRAFTING_TABLE_INTERACTION));
+
+            // ==================== 工业 (Industry) ====================
+            stats.setHopperInspected(offlinePlayer.getStatistic(Statistic.HOPPER_INSPECTED));
+            stats.setDropperInspected(offlinePlayer.getStatistic(Statistic.DROPPER_INSPECTED));
+            stats.setDispenserInspected(offlinePlayer.getStatistic(Statistic.DISPENSER_INSPECTED));
+            stats.setAnvilInteractions(offlinePlayer.getStatistic(Statistic.INTERACT_WITH_ANVIL));
+            stats.setFurnaceInteractions(offlinePlayer.getStatistic(Statistic.FURNACE_INTERACTION));
+            stats.setBlastFurnaceInteractions(offlinePlayer.getStatistic(Statistic.INTERACT_WITH_BLAST_FURNACE));
+            stats.setBrewingStandInteractions(offlinePlayer.getStatistic(Statistic.BREWINGSTAND_INTERACTION));
+            stats.setStonecutterInteractions(offlinePlayer.getStatistic(Statistic.INTERACT_WITH_STONECUTTER));
+            stats.setItemsCrafted(getTotalStatistic(offlinePlayer, Statistic.CRAFT_ITEM, false));
+
+            // ==================== 战斗 (Combat) ====================
+            // 伤害统计除以 10 转换为颗心
+            stats.setDamageTaken(offlinePlayer.getStatistic(Statistic.DAMAGE_TAKEN) / 10.0);
+            stats.setDamageAbsorbed(offlinePlayer.getStatistic(Statistic.DAMAGE_ABSORBED) / 10.0);
+
+            // ==================== 社交 (Social) ====================
+            stats.setSleepInBed(offlinePlayer.getStatistic(Statistic.SLEEP_IN_BED));
+            stats.setTalkToVillager(offlinePlayer.getStatistic(Statistic.TALKED_TO_VILLAGER));
+
+            // ==================== 养老 (Leisure) ====================
+            // 注意：播放唱片使用 RECORD_PLAYED（而非 JUKEBOX_PLAYED）
+            stats.setJukeboxPlayed(offlinePlayer.getStatistic(Statistic.RECORD_PLAYED));
+            stats.setAnimalsBred(offlinePlayer.getStatistic(Statistic.ANIMALS_BRED));
+            stats.setNoteBlockPlayed(offlinePlayer.getStatistic(Statistic.NOTEBLOCK_PLAYED));
+            stats.setNoteBlockTuned(offlinePlayer.getStatistic(Statistic.NOTEBLOCK_TUNED));
+            stats.setBellRing(offlinePlayer.getStatistic(Statistic.BELL_RING));
 
             stats.setError(null);
 
         } catch (IllegalArgumentException e) {
-            // 某些统计可能在旧版本中不支持（但 26.2 均支持），捕获异常降级
             stats.setError("获取统计失败: " + e.getMessage());
             plugin.getLogger().log(Level.WARNING, "获取 " + playerName + " 统计时出现参数异常", e);
         } catch (Exception e) {
@@ -140,6 +177,30 @@ public class PlayerStatsService {
         }
 
         return stats;
+    }
+
+    /**
+     * 获取需要遍历 Material 的统计项总数（如破坏方块、放置方块、合成物品）
+     *
+     * @param player  玩家对象
+     * @param stat    统计类型（MINE_BLOCK / USE_ITEM / CRAFT_ITEM）
+     * @param onlyBlocks 是否只统计方块（true 仅统计 Material.isBlock() 为 true 的材质）
+     * @return 总数值
+     */
+    private long getTotalStatistic(OfflinePlayer player, Statistic stat, boolean onlyBlocks) {
+        long total = 0;
+        for (Material material : Material.values()) {
+            if (onlyBlocks && !material.isBlock()) {
+                continue;
+            }
+            try {
+                // 某些统计项可能不支持所有材质，捕获异常跳过
+                total += player.getStatistic(stat, material);
+            } catch (Exception ignored) {
+                // 忽略不支持的材质
+            }
+        }
+        return total;
     }
 
     /**

@@ -28,14 +28,14 @@ public final class PoPlugin extends JavaPlugin {
         // 3. 启动 HTTP API 服务器
         if (configManager.isHttpEnabled()) {
             int port = configManager.getHttpPort();
-            apiServer = new ApiServer(severStatusService, playerStatsService, port);
+            apiServer = new ApiServer(severStatusService, playerStatsService, port, this);
             apiServer.start();
             getLogger().info("HTTP API 服务器已启动，端口: " + port);
         } else {
             getLogger().info("HTTP API 已禁用");
         }
 
-        getLogger().info("McStatusPlugin 已启动！");
+        getLogger().info("PoPlugin 已启动！");
     }
 
     @Override
@@ -46,7 +46,7 @@ public final class PoPlugin extends JavaPlugin {
             getLogger().info("HTTP API 服务器已关闭");
         }
 
-        getLogger().info("McStatusPlugin 已卸载！");
+        getLogger().info("PoPlugin 已卸载！");
     }
 
     public static PoPlugin getInstance() {

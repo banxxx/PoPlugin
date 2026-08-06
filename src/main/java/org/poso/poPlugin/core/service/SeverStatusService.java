@@ -140,7 +140,7 @@ public class SeverStatusService {
     /**
      * 获取服务器 TPS（兼容 Paper 1.21.4+ 与旧版本）
      */
-    private double getTps() {
+    public double getTps() {
         try {
             // 尝试 Paper 的 getTPS()
             return Bukkit.getServer().getTPS()[0];
